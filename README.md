@@ -1,0 +1,72 @@
+# Wildlife re-identification of hyenas and leopards
+
+This is our code for the Kaggle competition `projectwild3`. Each test image shows a spotted hyena or a leopard. For every test image we give up to 5 guesses: a known animal from the training set, or `new_individual` if we think the animal was never seen before. Kaggle scores this with MAP@5.
+
+We only get features, not images. Each image has a 2,152-number MiewID vector and up to 500 SIFT keypoints. The rules allow classical ML only.
+
+## Team (group 3)
+
+| Member | Work | Notebook |
+|---|---|---|
+| Pratyush Kumar (2024433), representative | data checks, validation setup, baseline | `sub01_baseline.ipynb` |
+| Ayan Ahmed (2024143) | MiewID whitening (PCA, LDA, WCCN), score fusion and the `new_individual` decision | `sub02_fusion.ipynb` |
+| Tejas Singh Bidhuri (2024590) | SIFT matching, error analysis, figures | `sub03_fusion_sift.ipynb` |
+
+## Model versions
+
+| Version | What it does | Validation MAP@5 (hyena / leopard) | Public score |
+|---|---|---|---|
+| v1 (sub01) | Cosine similarity of MiewID vectors. A fixed threshold per species decides `new_individual`. | 0.827 / 0.764 | 0.74315 |
+| v2 (sub02) | PCA-whitened MiewID plus test-to-test features, combined by logistic regression. Known animals and `new_individual` are ranked by probability. | 0.882 / 0.826 | 0.81146 |
+| v3 (sub03) | WCCN-whitened MiewID plus SIFT match counts, combined the same way. | 0.886 / 0.860 | 0.84140 |
+
+`SUBMISSIONS.md` lists every Kaggle submission with its git tag and notebook.
+
+## Setup
+
+1. Install the libraries: `pip install -r requirements.txt` (Python 3.13).
+2. Download the competition files into `data/`, so that the csv files are in `data/reid_student_data_main/`. Kaggle unzips the two SIFT `.npz` files into folders of `.npy` files. Run `python prepare_data.py` to zip them back into `sift_features_train.npz` and `sift_features_test.npz`.
+3. Open a notebook from `notebooks/` and run it. It rebuilds its submission CSV and checks that the result matches the file in `submissions/`.
+
+The first full run took 91 minutes on our 12-core, 16 GB laptop: about 20 minutes for WCCN and 64 minutes for SIFT matching (3.58 million image pairs). SIFT matching uses 8 processes of about 1 GB each, so it runs faster with more free memory. The results are cached in `results/`, so later runs take a few minutes. `python run_all.py` runs the whole pipeline from the command line.
+
+## How we validate
+
+We split the training set by species, with 5 random seeds. 20% of the animals are held out completely, so their images act as new animals. Photos of the same animal that are almost identical (MiewID cosine above 0.85) stay on the same side of the split, so near-copies don't inflate the score. MAP@5 is weighted so that new animals make up 33% of the score, which is our estimate for the test set.
+
+## Folders
+
+```
+src/            the pipeline
+experiments/    scripts we used to choose settings, not needed to rebuild the submissions
+notebooks/      one notebook per Kaggle submission
+submissions/    the submitted CSV files
+notes/          method notes for each part
+report/         report draft, viva notes, figures
+run_all.py      runs the whole pipeline
+prepare_data.py repacks the SIFT files after download
+```
+
+Run every script from the repository root, for example `python src/fusion.py`.
+
+| `src/` file | Purpose |
+|---|---|
+| `common.py` | data loading, validation splits, MAP@5, submission checks |
+| `eda.py` | data checks and statistics |
+| `baseline.py` | cosine baseline |
+| `global_lib.py`, `global_best.py` | MiewID whitening (PCA, LDA, WCCN) |
+| `sift_match.py`, `sift_run.py` | SIFT matching with ratio test and RANSAC |
+| `fusion.py`, `fusion_prior.py` | logistic regression fusion and the `new_individual` share |
+| `fusion_repro_sub02.py` | rebuilds submission 2 |
+| `error_analysis.py` | where the model loses points |
+
+| `experiments/` file | What we tested |
+|---|---|
+| `global_exp.py` | all whitening methods and settings |
+| `sift_tune.py`, `sift_tune_eval.py` | ratio test and RANSAC settings |
+| `sift_eval.py` | SIFT alone and in a simple blend |
+| `sift_lnbnn.py` | one-vs-many SIFT scoring for hyenas (not used) |
+
+## Rules
+
+We use only the given features and the allowed libraries: numpy, pandas, scipy, scikit-learn, OpenCV (for keypoint matching and RANSAC only) and matplotlib. We use no pretrained models, deep learning frameworks, AutoML tools or outside data. We used AI tools to help write code, which the course allows.
