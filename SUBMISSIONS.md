@@ -1,0 +1,11 @@
+# Kaggle submissions
+
+Each Kaggle submission has a notebook in `notebooks/` and a git tag. The notebook rebuilds the submitted CSV and checks that it matches byte for byte.
+
+We made submissions 1 to 3 on 2026-11-19, before this repository existed. We added their notebooks and tags later. The tag message gives the original submission time.
+
+| Tag | Kaggle ref | Submitted (UTC) | Notebook | CSV | Validation MAP@5 (hyena / leopard) | Public score |
+|---|---|---|---|---|---|---|
+| `sub01` | 58559966 | 2026-11-19 12:36 | `notebooks/sub01_baseline.ipynb` | `submissions/sub01_baseline.csv` | 0.827 / 0.764 | 0.74315 |
+| `sub02` | 58559983 | 2026-11-19 12:37 | `notebooks/sub02_fusion.ipynb` | `submissions/D_fusion_npz-A_best_miewid.csv` | 0.882 / 0.826 | 0.81146 |
+| `sub03` | 58562306 | 2026-11-19 13:40 | `notebooks/sub03_fusion_sift.ipynb` | `submissions/D2_npz-A_best_pairs-B_rsift-mutual_pairs-B_rsift-inliers.csv` | 0.886 / 0.860 | 0.84140 |
