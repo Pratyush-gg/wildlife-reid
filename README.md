@@ -63,10 +63,7 @@ Run every script from the repository root, for example `python src/fusion.py`.
 | `experiments/` file | What we tested |
 |---|---|
 | `global_exp.py` | all whitening methods and settings |
+| `animal_classifier.py` | per-animal WCCN classifiers evaluated as fusion sources |
 | `sift_tune.py`, `sift_tune_eval.py` | ratio test and RANSAC settings |
 | `sift_eval.py` | SIFT alone and in a simple blend |
 | `sift_lnbnn.py` | one-vs-many SIFT scoring for hyenas (not used) |
-
-## Rules
-
-We use only the given features and the allowed libraries: numpy, pandas, scipy, scikit-learn, OpenCV (for keypoint matching and RANSAC only) and matplotlib. We use no pretrained models, deep learning frameworks, AutoML tools or outside data. We used AI tools to help write code, which the course allows.
