@@ -96,6 +96,27 @@ def src_proto(split, g, q):
     return (Zq @ norm(M).T)[:, codes]
 
 
+def src_animal(kind="lr", C="10", weight="balanced"):
+    """Per-animal classifier on WCCN gallery embeddings; its class score is copied to that animal's images."""
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.svm import LinearSVC
+    from global_lib import t_sqrt, t_wccn
+
+    def f(split, g, q):
+        Zg, Zq = t_wccn(feats(g), feats(q), g, d=1024, lam=0.3, base=t_sqrt)
+        labels = g.identity.to_numpy()
+        opts = dict(C=float(C), class_weight="balanced" if weight == "balanced" else None)
+        if kind == "lr":
+            clf = LogisticRegression(max_iter=3000, **opts).fit(Zg, labels)
+            S = clf.predict_log_proba(Zq)
+        else:
+            clf = LinearSVC(max_iter=5000, **opts).fit(Zg, labels)
+            S = clf.decision_function(Zq)
+        return S[:, pd.Index(clf.classes_).get_indexer(labels)]
+    f.__name__ = f"animal_{kind}_C{float(C):g}_{weight}"
+    return f
+
+
 def setup(tokens):
     """CLI tokens -> (source specs, tag); K=<n>, vp and r1 set the module switches."""
     global K, USE_VP, ROUND1
@@ -116,7 +137,7 @@ def setup(tokens):
 def parse_source(s):
     kind, *a = s.split(":")
     return {"miewid": lambda: src_miewid, "npz": lambda: src_npz(*a), "pairs": lambda: src_pairs(*a),
-            "qq": lambda: src_qq(*a), "proto": lambda: src_proto}[kind]()
+            "qq": lambda: src_qq(*a), "proto": lambda: src_proto, "animal": lambda: src_animal(*a)}[kind]()
 
 
 def per_id(S, codes, J):

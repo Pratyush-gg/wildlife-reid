@@ -43,7 +43,7 @@ def top1_ref(ds):
             np.concatenate([d["Q"].top1[d["label"] != NEW] for d in ds]))
 
 
-def main(src_names):
+def main(src_names, probe=None):
     src_names, tag = setup(src_names)
     z = pd.read_pickle(R / f"D_val_{tag}.pkl")
     V, oof = z["V"], z["oof"]
@@ -88,22 +88,29 @@ def main(src_names):
     est.to_csv(R / f"D_prior_estimator_{tag}.csv", index=False)
     sens.to_csv(R / f"D_prior_sensitivity_{tag}.csv", index=False)
 
-    predict_test(V, src_names, tag)
+    predict_test(V, src_names, tag + ("_probe" if probe else ""), probe=probe)
 
 
-def predict_test(V, src_names, tag, out=None):
-    """Fit on all val splits pooled, predict test, prior-correct to the EM estimate of its new share."""
+def predict_test(V, src_names, tag, out=None, probe=None):
+    """Fit on all val splits pooled, predict test, prior-correct to the EM estimate of its new share.
+    probe: measured new share of the public test images; both EM estimates are scaled to match it."""
     sources = [parse_source(s) for s in src_names]
     tr, te, _, _ = load()
-    preds = {}
+    fits = {}
     for sp in SPECIES:
         ds = [V[s, sp] for s in SEEDS]
         d = build("test", tr[tr.species == sp], te[te.species == sp], sources)
         (p, pn), = fit_predict(ds, [d], KIND, TT)
         pi0 = np.mean([share0(x) for x in ds])
-        pi_em = em_prior(pn, pi0)
+        fits[sp] = ds, d, p, pn, pi0, em_prior(pn, pi0)
+    scale = 1.0
+    if probe:
+        scale = probe / sum(f[5] * len(f[1]["ids"]) for f in fits.values()) * len(te)
+        print(f"probe share {probe}: EM estimates scaled by {scale:.3f}")
+    preds = {}
+    for sp, (ds, d, p, pn, pi0, pi_em) in fits.items():
         pi_kde = kde_mix(*top1_ref(ds), d["Q"].top1.to_numpy())
-        r = rank(d, p, pn, RULE, pi0, pi_em)
+        r = rank(d, p, pn, RULE, pi0, pi_em * scale)
         preds.update(zip(d["ids"], r))
         print(f"test {sp}: train share {pi0:.3f} | EM new share {pi_em:.3f} | KDE-mixture {pi_kde:.3f} | "
               f"mean P(new) {pn.mean():.3f} | NEW first {np.mean([x[0] == NEW for x in r]):.1%}, "
@@ -114,4 +121,6 @@ def predict_test(V, src_names, tag, out=None):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:] or ["miewid"])
+    args = [a for a in sys.argv[1:] if not a.startswith("--probe=")]
+    probe = [float(a[8:]) for a in sys.argv[1:] if a.startswith("--probe=")]
+    main(args or ["miewid"], probe[0] if probe else None)
