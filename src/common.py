@@ -133,6 +133,15 @@ def write_submission(preds_by_id, path):
     print("wrote", path)
 
 
+def compare_submissions(new, submitted):
+    """Compare predictions row by row; bytes can differ only in line endings."""
+    a = pd.read_csv(new).set_index("id").predictions
+    b = pd.read_csv(submitted).set_index("id").predictions.loc[a.index]
+    same, first = (a == b).mean(), (a.str.split().str[0] == b.str.split().str[0]).mean()
+    print(f"rows identical to the submitted file: {same:.2%} | same first guess: {first:.2%}")
+    return same == 1
+
+
 if __name__ == "__main__":
     # spec's worked example
     m = map5([["LEO0317", "LEO0102"], ["HYE0007", "HYE0042", NEW], ["LEO0102", "LEO0009", NEW], [NEW, "HYE0198"]],

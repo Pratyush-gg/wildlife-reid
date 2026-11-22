@@ -1,6 +1,6 @@
 # Kaggle submissions
 
-Each Kaggle submission has a notebook in `notebooks/` and a git tag. The notebook rebuilds the submitted CSV and checks that it matches byte for byte.
+Each Kaggle submission has a notebook in `notebooks/` and a git tag. The notebook rebuilds the submitted CSV and checks that every prediction matches.
 
 We made submissions 1 to 3 on 2026-11-19, before this repository existed. We added their notebooks and tags later. The tag message gives the original submission time.
 
