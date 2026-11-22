@@ -6,6 +6,7 @@ import numpy as np
 import pandas as pd
 
 D = Path(__file__).resolve().parents[1] / "data" / "reid_student_data_main"
+(D.parents[1] / "results").mkdir(exist_ok=True)
 NEW = "new_individual"
 SEEDS = (0, 1, 2, 3, 4)
 
