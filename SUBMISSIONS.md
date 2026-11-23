@@ -10,5 +10,6 @@ We made submissions 1 to 3 on 2026-11-19, before this repository existed. We add
 | `sub02` | 58559983 | 2026-11-19 12:37 | `notebooks/sub02_fusion.ipynb` | `submissions/D_fusion_npz-A_best_miewid.csv` | 0.882 / 0.826 | 0.81146 |
 | `sub03` | 58562306 | 2026-11-19 13:40 | `notebooks/sub03_fusion_sift.ipynb` | `submissions/D2_npz-A_best_pairs-B_rsift-mutual_pairs-B_rsift-inliers.csv` | 0.886 / 0.860 | 0.84140 |
 | `sub04` | 58733315 | 2026-11-22 17:20 | `notebooks/sub04_probe_all_new.ipynb` | `submissions/sub04_probe_all_new.csv` | probe, not a model | 0.31113 |
+| `sub05` | 58736451 | 2026-11-22 18:38 | `notebooks/sub05_stack.ipynb` | `submissions/sub05_stack.csv` | 0.890 / 0.866 | 0.85468 |
 
 `sub04` gives every image the single guess `new_individual`, so its score is the share of new animals in the public test images.

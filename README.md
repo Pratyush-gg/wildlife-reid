@@ -19,6 +19,7 @@ We only get features, not images. Each image has a 2,152-number MiewID vector an
 | v1 (sub01) | Cosine similarity of MiewID vectors. A fixed threshold per species decides `new_individual`. | 0.827 / 0.764 | 0.74315 |
 | v2 (sub02) | PCA-whitened MiewID plus test-to-test features, combined by logistic regression. Known animals and `new_individual` are ranked by probability. | 0.882 / 0.826 | 0.81146 |
 | v3 (sub03) | WCCN-whitened MiewID plus SIFT match counts, combined the same way. | 0.886 / 0.860 | 0.84140 |
+| v4 (sub05) | v3 plus a per-animal logistic regression classifier, cosine to each animal's mean vector, 30 candidates, and the new-animal share measured by the `sub04` probe. | 0.890 / 0.866 | 0.85468 |
 
 `SUBMISSIONS.md` lists every Kaggle submission with its git tag and notebook.
 
