@@ -68,3 +68,4 @@ Run every script from the repository root, for example `python src/fusion.py`.
 | `sift_tune.py`, `sift_tune_eval.py` | ratio test and RANSAC settings |
 | `sift_eval.py` | SIFT alone and in a simple blend |
 | `sift_lnbnn.py` | one-vs-many SIFT scoring for hyenas (not used) |
+| `sift_wide.py` | SIFT on the 20 best photos of each of the top 30 leopard candidates (used in sub06) |
