@@ -33,7 +33,7 @@ def wide_pairs(W, C, species=("leopard",)):
     for name in [f"seed{s}" for s in SEEDS] + ["test"]:
         gal, qry = (tr, te) if name == "test" else make_split(int(name[4:]), **V3)
         z = np.load(R / f"A_best_{name}.npz", allow_pickle=True)
-        old = np.load(R / f"B_rsift_{name}.npz")
+        old = np.load(R / f"B_rsift_{name}.npz", allow_pickle=True)
         parts = [pd.DataFrame({k: old[k] for k in ("qid", "gid", "cos")})]
         for sp in species:
             g, q = gal[gal.species == sp], qry[qry.species == sp]
