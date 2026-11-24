@@ -46,17 +46,18 @@ MIRROR_PERM = (((3 - _r) * 4 + _c) * 8 + (-_o) % 8).ravel()
 
 
 class Store:
-    def __init__(self, kind="root"):
+    def __init__(self, kind="root", max_cached=4000):
         self.desc = np.load(PK / "desc.npy", mmap_mode="r")
         self.xy = np.load(PK / "xy.npy", mmap_mode="r")
         self.off = np.load(PK / "off.npy")
         self.pos = {i: k for k, i in enumerate(np.load(PK / "ids.npy"))}
         self.kind = kind
+        self.max_cached = max_cached
         self._c = {}
 
     def get(self, i):
         if i not in self._c:
-            if len(self._c) > 4000:
+            if len(self._c) > self.max_cached:
                 self._c.clear()
             k = self.pos[i]
             a, b = self.off[k], self.off[k + 1]

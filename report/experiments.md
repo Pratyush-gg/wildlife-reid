@@ -1,0 +1,91 @@
+# Everything we tried
+
+A single list of what we found in the data and every experiment we ran, with its result and whether we kept it. The numbers come from `WORKLOG.md` (outside the repo), `notes/` and `report/draft.md`.
+
+Unless stated otherwise, scores are validation MAP@5 on the V3 split, hyena / leopard, mean over 5 seeds, weighted so that new animals are 33% of the score. A change counts as real only if it is better on at least 4 of the 5 seeds.
+
+## Submissions
+
+| Tag | Version | What changed | Validation | Public score |
+|---|---|---|---|---|
+| sub01 | v1 | MiewID cosine, one threshold per species for `new_individual` | 0.827 / 0.764 | 0.74315 |
+| sub02 | v2 | PCA-whitened MiewID, logistic regression fusion, test-to-test features | 0.882 / 0.826 | 0.81146 |
+| sub03 | v3 | WCCN whitening and SIFT match counts in the fusion | 0.886 / 0.860 | 0.84140 |
+| sub04 | probe | every image `new_individual`, to measure the share of new animals | | 0.31113 |
+| sub05 | v4 | per-animal classifier, prototypes, 30 candidates, the measured new share | 0.890 / 0.866 | 0.85468 |
+| sub06 | v5 | SIFT on 20 photos of each of the top 30 leopard candidates | 0.890 / 0.870 | 0.85504 |
+
+## What the data told us
+
+| Finding | Evidence | What we did with it |
+|---|---|---|
+| Leopards are very unbalanced | 99 leopards have 1 photo, one has 391. Hyenas: median 6 photos per animal | Per-animal features (max, top 2, mean, number of photos) in the fusion |
+| Photos come in bursts of near-copies | With a random split, 36% of known leopard queries had a near-copy in the gallery (cosine > 0.8), against 18% in test | Validation keeps each "encounter" (photos linked by cosine > 0.85) on one side (split V2) |
+| Validation queries repeated each other more than test images do | Nearest other leopard query: cosine 0.70 in validation, 0.61 in test | At most 12 hyena / 16 leopard queries per animal (split V3) |
+| About 31% of public test images are new animals | sub04 probe scored 0.31113 | Scaled the model's new-share estimate to match (sub05). It changed under 1% of first guesses |
+| Known test animals are harder to match than known validation animals | The model's own estimate of the new share was 0.349, but the probe says 0.311. Typical best-match score of known hyenas: 0.385 on test vs 0.412 in validation | Explains much of the gap between validation (~0.88) and the public score (~0.855) |
+| Flank coverage is the main limit | For 6% of known queries the gallery has no photo of that animal's flank. They cause 37–48% of the "true animal not among the candidates" losses. Front/back leopard views are 31% of known leopards but about half of the leopard misses | No feature can fix this. A known animal seen from an unseen side looks new |
+| SIFT works for leopards, not for hyenas | SIFT fires (10+ matches) on the true animal for 70% of known leopards but only 42% of known hyenas. SIFT alone: leopard 0.876, hyena 0.661 (V2) | SIFT is the main leopard evidence. Hyena SIFT work gave nothing |
+| No leak in the file order | Neighbouring test ids are no more similar than random pairs (cosine 0.163 vs 0.152). The CSV has only species and viewpoint | Nothing to use |
+
+Where validation loses points with sub03 (share of the MAP@5 lost, hyena / leopard): known animal ranked below `new_individual` 35% / 32%, true animal not among the 15 candidates 19% / 38%, among the candidates but not in the top 5 20% / 15%, new animal but `new_individual` ranked 2nd to 5th 15% / 11%, wrong animal first 9% / 5%.
+
+## Experiments
+
+### MiewID whitening (Ayan)
+
+| Idea | Result | Kept? |
+|---|---|---|
+| Signed square root, centring | V2: 0.831 / 0.851 vs plain cosine 0.830 / 0.831 | Yes, as the first step |
+| PCA whitening (1,024 dimensions) | V2: 0.850 / 0.853 | Used in sub02 |
+| LDA with shrinkage | V2: 0.851 / 0.865 | No, WCCN is better |
+| WCCN (whitening by the variation within each animal) | V2: 0.858 / 0.871. V3: 0.864 / 0.820 vs plain cosine 0.834 / 0.797 | Yes, from sub03 |
+| Penalty or exclusion for the opposite flank | Flat | No. MiewID already scores opposite flanks low |
+| Query expansion, database-side augmentation | Flat | No |
+| k-reciprocal re-ranking | Hyena +0.009, leopard −0.011 | No. It overlaps with the test-to-test features |
+| Mean vector per animal instead of the best photo | Leopard 0.698 | No. Big leopard identities have very different photos |
+
+### SIFT matching (Tejas)
+
+| Idea | Result | Kept? |
+|---|---|---|
+| RootSIFT, ratio test 0.8 both ways, affine RANSAC at 10 px | Leopard +0.027, hyena +0.004 in the fusion | Yes, from sub03 |
+| Ratio 0.9, other RANSAC tolerances | Flat or worse | No |
+| Homography instead of affine | About equal, 20 times slower | No |
+| Mirrored SIFT (to match left with right) | Noise (median 3 inliers) | No. Left and right flanks are different patterns |
+| Hyena one-vs-many voting (LNBNN) | +0.011 alone, nothing on top of the fusion | No |
+| Test-to-test SIFT | +0.000 | No |
+| Leopards: 20 more photos of each of the top 30 candidates | Leopard +0.004 on all 5 seeds. New pairs rarely fire (0.09%, and only 30% of those are the right animal), but the misses are evidence against a candidate | Yes, sub06 |
+| Hyenas: all photos of the top 30 candidates | Hyena +0.001, better on only 2 of 5 seeds | No. Hyena SIFT fails on the right photos themselves |
+| Unused SIFT counts (ratio 0.7 and 0.75, similarity RANSAC) as extra features | −0.000 / −0.000, mixed seeds | No. Same information as the counts we use |
+| Use a few mutual SIFT matches to predict where extra matching spots should be, then promote a known animal above NEW | Hyena −0.00126, leopard +0.00043. Real coordinates recovered more matches than shuffled coordinates. Of 81 promotions, 28 improved the true rank and 43 made it worse | Dropped. Combined MAP@5 fell from 0.87882 to 0.87851 |
+
+### Fusion and `new_individual` (Ayan, Pratyush)
+
+| Idea | Result | Kept? |
+|---|---|---|
+| Logistic regression on pair and query features, cross-fitted, ranking known animals and `new_individual` by probability | Beats a tuned threshold by +0.018 / +0.010 | Yes, from sub02 |
+| Test-to-test features (nearest other test image, two-hop links, clusters) | +0.010 / +0.002 | Yes, from sub02 |
+| EM estimate of the new share in test | Unbiased on validation (true 0.30 gives 0.30 ± 0.01) | Yes |
+| `gain` rule: P(animal) = (1 − P(new)) × P(animal given known) | 0.888 / 0.865 vs 0.890 / 0.866 | No |
+| Gradient boosting instead of logistic regression | Always slightly worse | No |
+| Average of logistic regression and gradient boosting | +0.001 / +0.002 (hyena 2/5 seeds, leopard 4/5) | No, too small to submit |
+| Viewpoint coverage features | −0.002 / −0.003 | No |
+| 30 candidates instead of 15 | About +0.001 on its own | Yes, with the prototypes (sub05) |
+| Prototype score (cosine to each animal's mean WCCN vector) | About +0.002 / +0.002 | Yes (sub05) |
+| Per-animal logistic regression classifier (Ayan) | Alone +0.003. Together with prototypes and 30 candidates +0.004 / +0.007, and +0.013 on Kaggle | Yes, sub05 |
+| Same classifier as LinearSVC | +0.004 / +0.001 | No, logistic regression is better |
+| Three more classifiers (PCA-whitened, raw, kernel features) | −0.001 / −0.004 | No. They repeat the first one |
+| Round 2: features from what round 1 believes about the other test images | +0.002 / −0.002 | No |
+| Learned pair model (gradient boosting on two WCCN vectors) | Alone weaker than WCCN cosine, as an extra score −0.000 / −0.001 | No |
+| Agreement features: does each score pick the same top animal as WCCN, and how far below its own best is it at the WCCN winner | −0.004 / +0.001 (hyena worse on 5/5 seeds) | No. The per-candidate scores already carry this; extra columns add noise |
+| Cross-flank WCCN: whitening fitted only on left-minus-right differences of the same animal, as an extra score | Alone it helps the target cases a little (known hyenas with no same-flank photo: true animal in top 5 for 53% vs 32%). In the fusion: +0.000 / −0.002 (leopard worse on 5/5) | No. Only about 8% of known queries lack their flank, too few to outweigh the noise |
+| Discount a gallery photo's WCCN score when it also closely matches five other animals | Hyena +0.00106, leopard −0.00064. Combined +0.00010 on average, positive on 2/5 seeds | Dropped. Gained 24 correct first guesses and lost 23 |
+| Learn a score for each RootSIFT match from verified same-animal pairs and lookalikes | Two-seed pilot on 27,295 photo-pair appearances. Mean combined change was −0.00028 against sub06 and +0.00002 against ordinary counts on the same pairs | Dropped after both seeds scored below sub06 |
+
+## Lessons
+
+1. Validation had to be rebuilt twice to stop it from being too easy (near-copies, repeated queries). Even after that it is about 0.02 to 0.03 above the public score.
+2. Evidence that uses all photos of an animal at once (the per-animal classifier) carried over to test better than validation predicted: +0.006 there, +0.013 on Kaggle.
+3. The losses left are mostly structural. A known animal photographed from a side the gallery lacks looks exactly like a new animal to every feature we can build from MiewID and SIFT.
+4. SIFT is strong for leopards and weak for hyenas, and more SIFT work on either species gives little now.
