@@ -12,7 +12,7 @@ We made submissions 1 to 3 on 2026-11-19, before this repository existed. We add
 | `sub04` | 58733315 | 2026-11-22 17:20 | `notebooks/sub04_probe_all_new.ipynb` | `submissions/sub04_probe_all_new.csv` | probe, not a model | 0.31113 |
 | `sub05` | 58736451 | 2026-11-22 18:38 | `notebooks/sub05_stack.ipynb` | `submissions/sub05_stack.csv` | 0.890 / 0.866 | 0.85468 |
 | `sub06` | 58810601 | 2026-11-24 04:17 | `notebooks/sub06_sift_wide.ipynb` | `submissions/sub06_sift_wide.csv` | 0.890 / 0.870 | 0.85504 |
-| `sub06b` | 58844192 | 2026-11-24 18:05 | (to add: Ayan) | `submissions/final_submission.csv` | 0.893 / 0.871 | 0.85623 |
+| `sub06b` | 58844192 | 2026-11-24 18:05 | `notebooks/sub06b_round2.ipynb` | `submissions/final_submission.csv` | 0.893 / 0.871 | 0.85623 |
 | `sub07` | 58929007 | 2026-11-26 05:36 | `notebooks/sub07_stack.ipynb` | `submissions/sub07_stack.csv` | 0.898 / 0.876 | 0.86955 |
 
 `sub04` gives every image the single guess `new_individual`, so its score is the share of new animals in the public test images.
