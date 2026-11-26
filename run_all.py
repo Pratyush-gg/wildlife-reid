@@ -1,4 +1,4 @@
-"""Rebuild the final Kaggle submission (sub07, submissions/sub07_stack.csv) from the raw data.
+"""Rebuild the final Kaggle submission (sub08, submissions/sub08_lnbnn.csv) from the raw data.
 
 Steps: checks -> global -> sift_pack -> sift -> sift_wide -> spread -> stack -> final (validate).
 """
@@ -11,7 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 PY = sys.executable
 SPLITS = [f"seed{s}" for s in range(5)] + ["test"]
-SUBMISSION = "submissions/sub07_stack.csv"  # sub07, the final submission
+SUBMISSION = "submissions/sub08_lnbnn.csv"  # sub08, the final submission
 FINAL = "outputs/final_submission.csv"
 
 # name: (commands, outputs that make the step skippable with --from-cache)
@@ -24,7 +24,8 @@ STEPS = {
     "sift_wide": ([[PY, "experiments/sift_wide.py", "--workers", "4"]],
                   [f"results/B_rsift_wide_{s}.npz" for s in SPLITS]),
     "spread": ([[PY, "experiments/sift_spread.py", "--workers", "3"]], [f"results/B_rsift_spread_{s}.npz" for s in SPLITS]),
-    "stack": ([[PY, "experiments/final_stack_submission.py", f"--out={SUBMISSION}"]], [SUBMISSION]),
+    # also computes the leopard LNBNN votes (faiss) if results/B_lnbnn_leopard_*.npz are missing
+    "stack": ([[PY, "experiments/sub08_submission.py", f"--out={SUBMISSION}"]], [SUBMISSION]),
     "final": ([], []),  # always runs (seconds)
 }
 

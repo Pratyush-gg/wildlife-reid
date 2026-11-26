@@ -22,7 +22,8 @@ We only get features, not images. Each image has a 2,152-number MiewID vector an
 | v4 (sub05) | v3 plus a per-animal logistic regression classifier, cosine to each animal's mean vector, 30 candidates, and the new-animal share measured by the `sub04` probe. | 0.890 / 0.866 | 0.85468 |
 | v5 (sub06) | v4 with SIFT on the 20 best photos of each of the top 30 leopard candidates. | 0.890 / 0.870 | 0.85504 |
 | v6 (sub06b) | v5 plus query-neighbourhood features built from identity-cross-fitted logistic predictions (Ayan). | 0.893 / 0.871 | 0.85623 |
-| **v7 (sub07, final)** | v5 plus k-reciprocal re-ranking against gallery encounters, the spread of SIFT inliers, out-of-fold round-2 neighbour features, and the average of logistic regression and gradient boosting. | **0.898 / 0.876** | **0.86955** |
+| v7 (sub07)| v5 plus k-reciprocal re-ranking against gallery encounters, the spread of SIFT inliers, out-of-fold round-2 neighbour features, and the average of logistic regression and gradient boosting. | 0.898 / 0.876 | 0.86955 |
+| **v8 (sub08, final)** | v7 plus whole-gallery LNBNN for leopards: up to 10 animals with the most LNBNN votes that WCCN's top 30 missed are added as candidates, and the LNBNN score is a feature. | **0.898 / 0.878** | (score) |
 
 `SUBMISSIONS.md` lists every Kaggle submission with its git tag and notebook.
 
@@ -32,7 +33,7 @@ We only get features, not images. Each image has a 2,152-number MiewID vector an
 2. Download the competition files into `data/`, so that the csv files are in `data/reid_student_data_main/`. Kaggle unzips the two SIFT `.npz` files into folders of `.npy` files. Run `python prepare_data.py` to zip them back into `sift_features_train.npz` and `sift_features_test.npz`.
 3. Open a notebook from `notebooks/` and run it. It rebuilds its submission CSV and checks that the result matches the file in `submissions/`.
 
-The original full run took 91 minutes on our 12-core, 16 GB laptop: about 20 minutes for WCCN and 64 minutes for SIFT matching (3.58 million image pairs). `python run_all.py` rebuilds the final submission, sub07 (`submissions/sub07_stack.csv`), and writes a validated copy to `outputs/final_submission.csv`. SIFT matching uses multiple processes, so it runs faster with more free memory. The results are cached in `results/`, so later runs take a few minutes.
+The original full run took 91 minutes on our 12-core, 16 GB laptop: about 20 minutes for WCCN and 64 minutes for SIFT matching (3.58 million image pairs). `python run_all.py` rebuilds the final submission, sub08 (`submissions/sub08_lnbnn.csv`), and writes a validated copy to `outputs/final_submission.csv`. SIFT matching uses multiple processes, so it runs faster with more free memory. The results are cached in `results/`, so later runs take a few minutes.
 
 ## How we validate
 
