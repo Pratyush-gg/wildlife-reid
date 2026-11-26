@@ -1,6 +1,6 @@
-"""Reproduce the final submission (submissions/final_submission.csv) from the raw data.
+"""Build the best measured validation model's test submission from the raw data.
 
-Steps: checks -> global -> sift_pack -> sift -> fusion -> prior -> final (validate).
+Steps: checks -> global -> sift_pack -> sift -> sift_wide -> fusion -> prior -> round2 -> final (validate).
 """
 import argparse
 import subprocess
@@ -11,8 +11,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 PY = sys.executable
 SPLITS = [f"seed{s}" for s in range(5)] + ["test"]
-SOURCES = ["npz:A_best", "pairs:B_rsift:mutual", "pairs:B_rsift:inliers"]  # sub03, the final model
-TAG = "D3_" + "_".join(s.replace(":", "-") for s in SOURCES)
+SOURCES = ["K=30", "npz:A_best", "pairs:B_rsift_wide:mutual", "pairs:B_rsift_wide:inliers",
+           "proto", "animal:lr:10:balanced"]  # sub06, the best measured model
+TAG = "D3_" + "_".join(s.replace(":", "-").replace("=", "") for s in SOURCES)
+BASE_SUBMISSION = f"submissions/{TAG}_probe.csv"
+SUBMISSION = f"submissions/{TAG}_round2_probe.csv"
 FINAL = "submissions/final_submission.csv"
 
 # name: (commands, outputs that make the step skippable with --from-cache)
@@ -22,13 +25,17 @@ STEPS = {
     "sift_pack": ([[PY, "src/sift_match.py"]], [f"results/B_packed/{f}.npy" for f in ("desc", "xy", "off", "ids")]),
     # reuses results/B_rsift_paircache.npz if present
     "sift": ([[PY, "src/sift_run.py"]], [f"results/B_rsift_{s}.npz" for s in SPLITS]),
+    "sift_wide": ([[PY, "experiments/sift_wide.py", "--workers", "4"]],
+                  [f"results/B_rsift_wide_{s}.npz" for s in SPLITS]),
     "fusion": ([[PY, "src/fusion.py", *SOURCES]], [f"results/D_val_{TAG}.pkl"]),
-    "prior": ([[PY, "src/fusion_prior.py", *SOURCES]], [f"submissions/{TAG}.csv"]),
+    "prior": ([[PY, "src/fusion_prior.py", *SOURCES, "--probe=0.31113"]], [BASE_SUBMISSION]),
+    "round2": ([[PY, "experiments/self_train_submission.py", "--probe=0.31113",
+                 f"--out={SUBMISSION}", *SOURCES]], [SUBMISSION]),
     "final": ([], []),  # always runs (seconds)
 }
 
 
-def final(src=f"submissions/{TAG}.csv", out=FINAL):
+def final(src=SUBMISSION, out=FINAL):
     """Re-validate the CSV with common.write_submission and summarise it."""
     sys.path.insert(0, str(ROOT / "src"))
     import pandas as pd
@@ -60,7 +67,7 @@ def main():
             for c in cmds:
                 print("   ", " ".join(["python", *c[1:]]))
             if name == "final":
-                print(f"    validate submissions/{TAG}.csv with common.write_submission -> {FINAL}")
+                print(f"    validate {SUBMISSION} with common.write_submission -> {FINAL}")
             continue
         if a.from_cache and have:
             print(f"[{name}] skipped (outputs exist)")

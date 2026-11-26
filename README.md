@@ -21,6 +21,7 @@ We only get features, not images. Each image has a 2,152-number MiewID vector an
 | v3 (sub03) | WCCN-whitened MiewID plus SIFT match counts, combined the same way. | 0.886 / 0.860 | 0.84140 |
 | v4 (sub05) | v3 plus a per-animal logistic regression classifier, cosine to each animal's mean vector, 30 candidates, and the new-animal share measured by the `sub04` probe. | 0.890 / 0.866 | 0.85468 |
 | v5 (sub06) | v4 with SIFT on the 20 best photos of each of the top 30 leopard candidates. | 0.890 / 0.870 | 0.85504 |
+| v6 (round 2) | v5 plus query-neighborhood features built from identity-cross-fitted logistic predictions. | 0.893 / 0.871 | Not submitted |
 
 `SUBMISSIONS.md` lists every Kaggle submission with its git tag and notebook.
 
@@ -30,7 +31,7 @@ We only get features, not images. Each image has a 2,152-number MiewID vector an
 2. Download the competition files into `data/`, so that the csv files are in `data/reid_student_data_main/`. Kaggle unzips the two SIFT `.npz` files into folders of `.npy` files. Run `python prepare_data.py` to zip them back into `sift_features_train.npz` and `sift_features_test.npz`.
 3. Open a notebook from `notebooks/` and run it. It rebuilds its submission CSV and checks that the result matches the file in `submissions/`.
 
-The first full run took 91 minutes on our 12-core, 16 GB laptop: about 20 minutes for WCCN and 64 minutes for SIFT matching (3.58 million image pairs). SIFT matching uses 8 processes of about 1 GB each, so it runs faster with more free memory. The results are cached in `results/`, so later runs take a few minutes. `python run_all.py` runs the whole pipeline from the command line.
+The original full run took 91 minutes on our 12-core, 16 GB laptop: about 20 minutes for WCCN and 64 minutes for SIFT matching (3.58 million image pairs). The default `python run_all.py` pipeline now builds v6, the best held-out validation model. Its round-two query-neighborhood features use nested identity-grouped cross-fitting to keep held-out labels out of the features. The v6 validation score is not a Kaggle public score; sub06 remains the latest submitted version. SIFT matching uses multiple processes, so it runs faster with more free memory. The results are cached in `results/`, so later runs take a few minutes.
 
 ## How we validate
 
@@ -40,7 +41,7 @@ We split the training set by species, with 5 random seeds. 20% of the animals ar
 
 ```
 src/            the pipeline
-experiments/    scripts we used to choose settings, not needed to rebuild the submissions
+experiments/    experiment scripts and the round-two submission stage
 notebooks/      one notebook per Kaggle submission
 submissions/    the submitted CSV files
 notes/          method notes for each part
@@ -70,3 +71,4 @@ Run every script from the repository root, for example `python src/fusion.py`.
 | `sift_eval.py` | SIFT alone and in a simple blend |
 | `sift_lnbnn.py` | one-vs-many SIFT scoring for hyenas (not used) |
 | `sift_wide.py` | SIFT on the 20 best photos of each of the top 30 leopard candidates (used in sub06) |
+| `self_train.py`, `self_train_submission.py` | cross-fitted round-two query features and submission |

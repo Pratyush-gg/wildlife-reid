@@ -91,6 +91,22 @@ Where validation loses points with sub03 (share of the MAP@5 lost, hyena / leopa
 | Discount a gallery photo's WCCN score when it also closely matches five other animals | Hyena +0.00106, leopard −0.00064. Combined +0.00010 on average, positive on 2/5 seeds | Dropped. Gained 24 correct first guesses and lost 23 |
 | Learn a score for each RootSIFT match from verified same-animal pairs and lookalikes | Two-seed pilot on 27,295 photo-pair appearances. Mean combined change was −0.00028 against sub06 and +0.00002 against ordinary counts on the same pairs | Dropped after both seeds scored below sub06 |
 
+## Additional validation experiments
+
+The comparisons use five V3 identity-held-out seeds. Except for higher-gallery-density training (which uses MiewID, prototypes, and the animal classifier on both split types), they use the sub06 feature set. The round-two evaluation is nested by identity: each query's neighborhood features are built from first-round predictions made by models that excluded that query's identity, including predictions for its neighbors.
+
+| Experiment | Hyena MAP@5 change | Leopard MAP@5 change | Decision |
+|---|---:|---:|---|
+| Round-two query-neighborhood features | +0.0027 (5/5 seeds) | +0.0023 (5/5) | Best overall validation result; used by the default pipeline |
+| SIFT inlier spread | +0.0027 (5/5) | +0.0000 (2/5) | Not integrated |
+| MLP probability source | −0.0009 (2/5) | +0.0015 (4/5) | Not used; MLP is outside the stated classical-ML rules |
+| AS-Norm source | +0.0011 (4/5) | −0.0000 (2/5) | Not integrated |
+| Listwise softmax | −0.0024 (1/5) | −0.0003 (1/5) | Rejected |
+| Higher-gallery-density training | −0.0546 (0/5) | −0.1079 (0/5) | Rejected |
+| Graph diffusion | −0.0005 (2/5) | +0.0013 (3/5) | Too inconsistent; clustering variants were substantially worse |
+
+The default pipeline now writes the round-two test predictions to a versioned CSV and validates them into `submissions/final_submission.csv`. This has not been submitted to Kaggle, so no public-score improvement is claimed.
+
 ## Lessons
 
 1. Validation had to be rebuilt twice to stop it from being too easy (near-copies, repeated queries). Even after that it is about 0.02 to 0.03 above the public score.

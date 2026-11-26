@@ -1,6 +1,7 @@
 """Shared data loading, validation splits, ranking, MAP@5 and submission writing."""
 from functools import lru_cache
 from pathlib import Path
+from zipfile import is_zipfile
 
 import numpy as np
 import pandas as pd
@@ -27,12 +28,20 @@ def feats(df):
 
 @lru_cache(maxsize=2)
 def _npz(split):
-    return np.load(D / f"sift_features_{split}.npz")
+    path = D / f"sift_features_{split}.npz"
+    if path.is_file() and is_zipfile(path):
+        return np.load(path)
+    unpacked = D.parent / f"sift_features_{split}.npz"
+    if unpacked.is_dir():
+        return unpacked
+    raise FileNotFoundError(f"missing valid SIFT archive or extracted folder for {split}: {path}")
 
 
 def sift(i):
     """(xy float32 n×2, desc uint8 n×128) for image id i; n may be 0."""
     z = _npz("train" if i.startswith("tr_") else "test")
+    if isinstance(z, Path):
+        return np.load(z / f"{i}_xy.npy"), np.load(z / f"{i}_desc.npy")
     return z[f"{i}_xy"], z[f"{i}_desc"]
 
 
