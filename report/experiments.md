@@ -80,6 +80,14 @@ Where validation loses points with sub03 (share of the MAP@5 lost, hyena / leopa
 | Learned pair model (gradient boosting on two WCCN vectors) | Alone weaker than WCCN cosine, as an extra score −0.000 / −0.001 | No |
 | Agreement features: does each score pick the same top animal as WCCN, and how far below its own best is it at the WCCN winner | −0.004 / +0.001 (hyena worse on 5/5 seeds) | No. The per-candidate scores already carry this; extra columns add noise |
 | Cross-flank WCCN: whitening fitted only on left-minus-right differences of the same animal, as an extra score | Alone it helps the target cases a little (known hyenas with no same-flank photo: true animal in top 5 for 53% vs 32%). In the fusion: +0.000 / −0.002 (leopard worse on 5/5) | No. Only about 8% of known queries lack their flank, too few to outweigh the noise |
+| Classifier on (animal, flank) sub-classes, best sub-class per animal | Added: +0.002 / −0.002. Replacing the current classifier: +0.000 / −0.003 | No. Many leopards have 1–3 photos, so flank sub-classes get too few examples |
+| Same-flank WCCN (variation measured inside (animal, flank) groups) | −0.001 / −0.000 | No |
+| RBF kernel ridge regression to class-balanced labels | −0.001 / −0.001 (hyena worse on 5/5) | No |
+| k-reciprocal re-ranking against one mean vector per gallery encounter | +0.003 / −0.000 (hyena 4/5), weighted +0.001 | No. Deduplicating fixed the leopard drop of plain k-reciprocal, but the gain inside the fusion is small |
+| WCCN with each encounter weighted equally | +0.000 / −0.001 | No |
+| Classifier with tau-normalised weights (w / \|w\|^0.5) | Added: +0.000 / −0.001. Replacing: −0.002 / −0.002 | No |
+| Image quality: raw MiewID vector length as a feature | −0.001 / −0.002 (0/5 weighted) | No. It hints at whether the top match is right (AUC 0.66 / 0.59) but not at known vs new (0.53 / 0.50). Crop size and keypoint count carry nothing |
+| **Full stack**: encounter k-reciprocal + SIFT inlier spread (Ayan's idea, borderline pairs) + round 2 (fully out-of-fold) + average of logistic regression and gradient boosting | **+0.008 / +0.006, overall +0.0067, better on 5/5 seeds**. Each part alone was +0.001 to +0.003. Gradient boosting uses the round-2 features in ways logistic regression can't | Yes, sub07 |
 | Discount a gallery photo's WCCN score when it also closely matches five other animals | Hyena +0.00106, leopard −0.00064. Combined +0.00010 on average, positive on 2/5 seeds | Dropped. Gained 24 correct first guesses and lost 23 |
 | Learn a score for each RootSIFT match from verified same-animal pairs and lookalikes | Two-seed pilot on 27,295 photo-pair appearances. Mean combined change was −0.00028 against sub06 and +0.00002 against ordinary counts on the same pairs | Dropped after both seeds scored below sub06 |
 
