@@ -28,6 +28,7 @@ R = Path(__file__).resolve().parents[1] / "results"
 SPECIES = ("hyena", "leopard")
 K = 15          # candidate identities per query (CLI token K=<n>)
 USE_VP = False  # viewpoint-coverage features (CLI token vp)
+CAND = None     # optional (prim, split, g, q, names) -> candidate identity indices per query, replaces the top K
 ROUND1 = False  # sub02 feature set: no per-source top-1 query features (CLI token r1)
 CLUST_T = 0.6   # cosine level for query-query clustering
 
@@ -228,12 +229,12 @@ def build(split, g, q, sources):
         "vp_missing": q.viewpoint.isna().to_numpy().astype(float), **Qx,
     })
 
-    cand = np.argsort(-prim, 1, kind="stable")[:, :K]
-    qi = np.repeat(np.arange(len(q)), K)
+    cand = CAND(prim, split, g, q, names) if CAND else np.argsort(-prim, 1, kind="stable")[:, :K]
+    qi = np.repeat(np.arange(len(q)), cand.shape[1])
     j = cand.ravel()
     pick = lambda M: M[qi, j]
     Pf = pd.DataFrame({k: pick(v) for k, v in P.items()})
-    Pf["rank"] = np.tile(np.arange(K), len(q))
+    Pf["rank"] = np.tile(np.arange(cand.shape[1]), len(q))
     Pf["log_nimg"] = np.log(nimg[j])
     Pf["vc_best"], Pf["vc_frac"] = pick(vc_best), pick(vc_frac)
     Pf["th"], Pf["th_minus_mx"] = pick(th), pick(th) - pick(Mm)

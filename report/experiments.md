@@ -88,8 +88,40 @@ Where validation loses points with sub03 (share of the MAP@5 lost, hyena / leopa
 | Classifier with tau-normalised weights (w / \|w\|^0.5) | Added: +0.000 / −0.001. Replacing: −0.002 / −0.002 | No |
 | Image quality: raw MiewID vector length as a feature | −0.001 / −0.002 (0/5 weighted) | No. It hints at whether the top match is right (AUC 0.66 / 0.59) but not at known vs new (0.53 / 0.50). Crop size and keypoint count carry nothing |
 | **Full stack**: encounter k-reciprocal + SIFT inlier spread (Ayan's idea, borderline pairs) + round 2 (fully out-of-fold) + average of logistic regression and gradient boosting | **+0.008 / +0.006, overall +0.0067, better on 5/5 seeds**. Each part alone was +0.001 to +0.003. Gradient boosting uses the round-2 features in ways logistic regression can't | Yes, sub07 |
+| Rejected features added back into the sub07 stack, one at a time (flank classifier, same-flank WCCN, encounter-balanced WCCN, tau classifier, cross-flank WCCN, agreement features, image quality) and all together | Every one lower than sub07: overall −0.001 to −0.002, better on 0 or 1 of 5 seeds. All together −0.002 (2/5) | No. Gradient boosting doesn't rescue them. They add noise, not information |
+| Fusion model changes on top of sub07 (Gemini): LightGBM, CatBoost, residual trees started from the LR log-odds, monotonic constraints, 3- to 7-model blends, log-odds averaging, other weights, the factorised "gain" ranking, round-1 beliefs from LR+GBM, round 3, within-query z-scores and margins, noisy-OR neighbour features. 6 feature variants × 20 blends | Best: relative features with LR+GBM+LightGBM, +0.001 / +0.001, overall +0.0010 (3/5). Most were lower. Single LightGBM, CatBoost and residual models were −0.003 to −0.006. The gain ranking was −0.003 | No. sub07's simple LR+GBM average is already as good as any of these |
+| New sources inside sub07 (Gemini): hard-negative XQDA on MiewID; centre-weighted RootSIFT VLAD; spatial-first SIFT (mutual matches with no ratio test, kept when nearby keypoints agree) on the top 10 animals × 5 photos, plus the union over an animal's photos | XQDA +0.001 / −0.001, overall −0.0003. VLAD −0.0008. Spatial SIFT −0.0009, with union −0.0010, replacing spread −0.0015. All three −0.0012 | No. Alone, XQDA finds the right hyena first for 74% of queries (WCCN: 85%) and VLAD for 26%. Neither adds to what the stack already knows |
+| Known-vs-new decision (Gemini): P(new) recalibrated as sigmoid(a·logit + b), chosen on 4 seeds and scored on the 5th; a "c_k vs NEW" classifier trained only on queries whose answer is c_k or NEW, weighted by the MAP@5 value of each swap; a rank-1-only version; both with Gumbel tail scores, LOF and tight-clique features | Recalibration −0.0016 (0/5). c_k vs NEW −0.0037, with extra features −0.0024. Rank-1 only −0.0031 | No. sub07's P(new) is already calibrated where it matters |
+| Gemini round 6, inside sub07: whole-gallery HotSpotter LNBNN (faiss over every gallery RootSIFT descriptor); top-3 matching with local Hough voting and MAGSAC; NCA; SupCon metric learning in numpy (linear map started at WCCN, and a residual MLP); label propagation over a WCCN or WCCN+SIFT query graph; bagged GBM | Bagged GBM −0.0003 (3/5). SupCon linear −0.0008, NCA −0.0010, SupCon MLP −0.0010, LNBNN −0.0013, Hough+MAGSAC −0.0014, label propagation −0.0029 (SIFT graph) and −0.0035 (WCCN graph), everything −0.0032 | No. Alone, the right animal comes first: WCCN 84% / 79%, SupCon linear 84% / 79%, LNBNN 51% / 74%, NCA 70% / 66%. SupCon gets worse the longer it trains on the gallery |
+| LNBNN adds candidates: WCCN top 30 plus up to 10 LNBNN animals outside it (new `fusion.CAND` hook) | Leopards' true animal among the candidates: 94.0% → 95.1% (animal sum) and 95.6% (best photo). Leopard MAP@5 +0.0019 and +0.0017, better on 5/5 seeds both times. Hyena −0.0013 / −0.0025 (its WCCN recall is already 98.4%). A plain WCCN top 40: −0.0009 / −0.0000. Using it for leopards only would give +0.0011 overall (5/5) | No. A real but small gain: most rescued animals still don't make the top of the ranking |
+| XGBoost in the sub07 stack (depth 3, min child weight 20, subsample 0.7, columns 0.6, λ 15, 300 trees), alone, residual from the LR log-odds, and blended | Alone −0.0069, residual −0.0050, with LR −0.0027, with LR+GBM −0.0014. All 0/5 | No. Worse than sklearn's gradient boosting, like LightGBM and CatBoost |
 | Discount a gallery photo's WCCN score when it also closely matches five other animals | Hyena +0.00106, leopard −0.00064. Combined +0.00010 on average, positive on 2/5 seeds | Dropped. Gained 24 correct first guesses and lost 23 |
 | Learn a score for each RootSIFT match from verified same-animal pairs and lookalikes | Two-seed pilot on 27,295 photo-pair appearances. Mean combined change was −0.00028 against sub06 and +0.00002 against ordinary counts on the same pairs | Dropped after both seeds scored below sub06 |
+
+### Where sub07 loses points
+
+Validation, mean over 5 seeds. Each number is that cause's share of the weighted MAP@5 loss.
+
+| Cause | Hyena | Leopard |
+|---|---|---|
+| Known animal, but `new_individual` ranked above it | 72% | 54% |
+| Known animal not among the 30 candidates | 10% | 33% |
+| New animal, `new_individual` not first | 14% | 11% |
+| Known animal, other animals ranked above it | 3% | 2% |
+
+If NEW were always placed perfectly and the animal order kept, the score would rise by 0.040 for both species. Most of that (0.020 / 0.022) comes from queries where the true animal sits second, right behind NEW. But in that zone sub07's P(new) is already well calibrated. Where P(new) and P(c1) are within 0.05 of each other, about half the queries are truly new and half are c1. These cases are genuinely ambiguous, so the ceiling can't be reached.
+
+The confident errors (`experiments/tail_check.py`) are the queries where P(new) beats P(c1) by more than 0.4 but the answer is c1: 46 hyena and 80 leopard queries over 5 seeds. They look just like the true new animals in that range:
+- Their WCCN margin over the next animal is about 0 (0.28 for confident correct answers).
+- They have almost no SIFT inliers, and their animal has few photos (median 4 hyena, 10 leopard, against 11 and 29 for confident correct answers).
+- Two thirds of the leopard ones have no gallery photo of the query's flank (true new animals: 41%).
+- No subgroup of the tail gets above 10% weighted c1 share, and promoting c1 would need more than 50%.
+
+So these errors can't be fixed with MiewID and SIFT: the evidence for the right animal simply isn't there.
+
+Total loss is 0.102 for hyenas and 0.124 for leopards. Ranking among known animals is nearly solved. What's left is deciding known vs new, and leopards whose true animal never makes the shortlist.
+
+Train vs test: a classifier separates train from test MiewID vectors with AUC 0.59 (hyena) and 0.72 (leopard). Gallery vs validation queries gives 0.60–0.62 and 0.65–0.70. So the test set is no more different from train than a validation split is, and alignment methods such as CORAL aren't needed.
 
 ## Additional validation experiments
 
