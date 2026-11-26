@@ -1,6 +1,6 @@
-"""Build the best measured validation model's test submission from the raw data.
+"""Rebuild the final Kaggle submission (sub07, submissions/sub07_stack.csv) from the raw data.
 
-Steps: checks -> global -> sift_pack -> sift -> sift_wide -> fusion -> prior -> round2 -> final (validate).
+Steps: checks -> global -> sift_pack -> sift -> sift_wide -> spread -> stack -> final (validate).
 """
 import argparse
 import subprocess
@@ -11,12 +11,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 PY = sys.executable
 SPLITS = [f"seed{s}" for s in range(5)] + ["test"]
-SOURCES = ["K=30", "npz:A_best", "pairs:B_rsift_wide:mutual", "pairs:B_rsift_wide:inliers",
-           "proto", "animal:lr:10:balanced"]  # sub06, the best measured model
-TAG = "D3_" + "_".join(s.replace(":", "-").replace("=", "") for s in SOURCES)
-BASE_SUBMISSION = f"submissions/{TAG}_probe.csv"
-SUBMISSION = f"submissions/{TAG}_round2_probe.csv"
-FINAL = "submissions/final_submission.csv"
+SUBMISSION = "submissions/sub07_stack.csv"  # sub07, the final submission
+FINAL = "outputs/final_submission.csv"
 
 # name: (commands, outputs that make the step skippable with --from-cache)
 STEPS = {
@@ -27,10 +23,8 @@ STEPS = {
     "sift": ([[PY, "src/sift_run.py"]], [f"results/B_rsift_{s}.npz" for s in SPLITS]),
     "sift_wide": ([[PY, "experiments/sift_wide.py", "--workers", "4"]],
                   [f"results/B_rsift_wide_{s}.npz" for s in SPLITS]),
-    "fusion": ([[PY, "src/fusion.py", *SOURCES]], [f"results/D_val_{TAG}.pkl"]),
-    "prior": ([[PY, "src/fusion_prior.py", *SOURCES, "--probe=0.31113"]], [BASE_SUBMISSION]),
-    "round2": ([[PY, "experiments/self_train_submission.py", "--probe=0.31113",
-                 f"--out={SUBMISSION}", *SOURCES]], [SUBMISSION]),
+    "spread": ([[PY, "experiments/sift_spread.py", "--workers", "3"]], [f"results/B_rsift_spread_{s}.npz" for s in SPLITS]),
+    "stack": ([[PY, "experiments/final_stack_submission.py", f"--out={SUBMISSION}"]], [SUBMISSION]),
     "final": ([], []),  # always runs (seconds)
 }
 
