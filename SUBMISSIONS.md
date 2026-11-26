@@ -14,7 +14,7 @@ We made submissions 1 to 3 on 2026-11-19, before this repository existed. We add
 | `sub06` | 58810601 | 2026-11-24 04:17 | `notebooks/sub06_sift_wide.ipynb` | `submissions/sub06_sift_wide.csv` | 0.890 / 0.870 | 0.85504 |
 | `sub06b` | 58844192 | 2026-11-24 18:05 | `notebooks/sub06b_round2.ipynb` | `submissions/final_submission.csv` | 0.893 / 0.871 | 0.85623 |
 | `sub07` | 58929007 | 2026-11-26 05:36 | `notebooks/sub07_stack.ipynb` | `submissions/sub07_stack.csv` | 0.898 / 0.876 | 0.86955 |
-
+| `sub08` | 58959281 | 2026-11-26 17:40 | `notebooks/sub08_lnbnn.ipynb` | `submissions/sub08_lnbnn.csv` | 0.898 / 0.878 | 0.87154 |
 `sub04` gives every image the single guess `new_individual`, so its score is the share of new animals in the public test images.
 
-`sub07` is our last submission before the deadline, so it is the one the course grades.
+`sub08` is our last submission before the deadline, so it is the one the course grades.

@@ -23,7 +23,7 @@ We only get features, not images. Each image has a 2,152-number MiewID vector an
 | v5 (sub06) | v4 with SIFT on the 20 best photos of each of the top 30 leopard candidates. | 0.890 / 0.870 | 0.85504 |
 | v6 (sub06b) | v5 plus query-neighbourhood features built from identity-cross-fitted logistic predictions (Ayan). | 0.893 / 0.871 | 0.85623 |
 | v7 (sub07)| v5 plus k-reciprocal re-ranking against gallery encounters, the spread of SIFT inliers, out-of-fold round-2 neighbour features, and the average of logistic regression and gradient boosting. | 0.898 / 0.876 | 0.86955 |
-| **v8 (sub08, final)** | v7 plus whole-gallery LNBNN for leopards: up to 10 animals with the most LNBNN votes that WCCN's top 30 missed are added as candidates, and the LNBNN score is a feature. | **0.898 / 0.878** | (score) |
+| **v8 (sub08, final)** | v7 plus whole-gallery LNBNN for leopards: up to 10 animals with the most LNBNN votes that WCCN's top 30 missed are added as candidates, and the LNBNN score is a feature. | **0.898 / 0.878** | 0.87154 |
 
 `SUBMISSIONS.md` lists every Kaggle submission with its git tag and notebook.
 
