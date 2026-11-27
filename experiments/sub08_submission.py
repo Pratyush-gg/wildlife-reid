@@ -3,6 +3,7 @@ LNBNN animals outside it as candidates, and the LNBNN score as a feature). Hyena
 
 python experiments/sub08_submission.py [--out submissions/sub08_lnbnn.csv] [--cached]
 --cached reuses the validation features saved by experiments/fusion_tune.py and gemini6b.py
+The LNBNN code is in experiments/lnbnn.py.
 """
 import argparse
 import sys
@@ -23,76 +24,104 @@ from final_stack import COUNT, SOURCES, round1, src_spread
 from final_stack_submission import PROBE, query_cos
 
 SUB07 = {"hyena": [0.9027, 0.9046, 0.8868, 0.8964, 0.8982], "leopard": [0.8746, 0.8856, 0.8883, 0.8669, 0.8649]}
+SUB08 = {"hyena": SUB07["hyena"], "leopard": [0.8759, 0.8863, 0.8920, 0.8681, 0.8676]}
 RESCUE = ("leopard",)
 
 
-def build(split, g, q, sp):
+def build(split, g, q, sp, prefix="B_lnbnn", how="sum"):
+    """prefix: B_lnbnn (sub08) or B_lnbnn2 (gallery-only search, lnbnn.gallery_job).
+    how: LNBNN votes per animal for the extra candidates, 'sum' over its photos (sub08) or its best photo 'max'."""
     from encounter_sources import src_kenc
-    from gemini6 import src_lnbnn
-    from gemini6b import make_cand
+    from lnbnn import make_cand, make_src
     fusion.setup(["K=30"])
     sources = [fusion.parse_source(s) for s in SOURCES] + [src_kenc, src_spread]
-    fusion.CAND = make_cand("sum") if sp in RESCUE else None
+    fusion.CAND = make_cand(how, src=make_src(prefix)) if sp in RESCUE else None
     try:
-        return fusion.build(split, g, q, sources + ([src_lnbnn] if sp in RESCUE else []))
+        return fusion.build(split, g, q, sources + ([make_src(prefix)] if sp in RESCUE else []))
     finally:
         fusion.CAND = None
 
 
 def _val(job):
-    seed, sp = job
+    seed, sp, prefix, how = job
     gal, qry = make_split(seed, **V3)
-    return job, build(f"seed{seed}", gal[gal.species == sp], qry[qry.species == sp].reset_index(drop=True), sp)
+    return (seed, sp), build(f"seed{seed}", gal[gal.species == sp], qry[qry.species == sp].reset_index(drop=True), sp,
+                             prefix, how)
 
 
-def val_features(workers=4, cached=False):
+def val_features(workers=4, cached=False, prefix="B_lnbnn", species=None, how="sum"):
     """Validation features for every (seed, species), built in parallel (about 0.6 GB per worker)."""
-    if cached:
-        R = fusion.R
-        return {(s, sp): pd.read_pickle(R / "D_g6b" / f"1_{s}_{sp}.pkl" if sp in RESCUE else R / "D_stack" / f"{s}_{sp}.pkl")
-                for s in SEEDS for sp in COUNT}
-    jobs = [(s, sp) for s in SEEDS for sp in COUNT]
-    with ProcessPoolExecutor(workers) as ex:
-        return dict(ex.map(_val, jobs))
+    R, V = fusion.R, {}
+    if cached:  # hyena from results/D_stack; leopard from D_g6b (sub08 settings) or D_sub09 (sub09 settings)
+        V = {(s, sp): pd.read_pickle(R / "D_stack" / f"{s}_{sp}.pkl") for s in SEEDS for sp in COUNT if sp not in RESCUE}
+        leo = {("B_lnbnn", "sum"): R / "D_g6b" / "1_{s}_{sp}.pkl", ("B_lnbnn2", "max"): R / "D_sub09" / "{s}_{sp}.pkl"}
+        if (prefix, how) in leo:
+            V.update({(s, sp): pd.read_pickle(str(leo[prefix, how]).format(s=s, sp=sp)) for s in SEEDS for sp in RESCUE})
+    jobs = [(s, sp, prefix, how) for s in SEEDS for sp in (species or COUNT) if (s, sp) not in V]
+    if jobs:
+        with ProcessPoolExecutor(workers) as ex:
+            V.update(ex.map(_val, jobs))
+    return V
 
 
-def validate(V):
-    """sub08 per seed with sub07's fitting (round 2, LR + GBM average), against sub07."""
-    out = {}
-    for sp in COUNT:
+def prep(d, blend):
+    """sub09 blend: add within-query relative features (z-score and leave-one-out margin of each source's score)."""
+    if not blend:
+        return d
+    from fusion_tune import relative
+    return relative(d)
+
+
+def kinds(blend):
+    """Models averaged: LR + gradient boosting (sub07, sub08), plus LightGBM for the sub09 blend."""
+    if blend:
+        import fusion_tune  # noqa: F401  registers the "lgbm" model kind in fusion.model
+        return ("lr", "hgb", "lgbm")
+    return ("lr", "hgb")
+
+
+def validate(V, ref=SUB07, name="sub07", blend=False, also=None):
+    """Per seed with sub07's fitting (round 2, model average), against a reference (sub07 or sub08);
+    also=(ref, name) prints a second comparison from the same scores."""
+    out, raw = {}, {}
+    for sp in sorted({k[1] for k in V}, key=list(COUNT).index):
         s = []
         for seed in SEEDS:
             gal, qry = make_split(seed, **V3)
-            d = V[seed, sp]
+            d = prep(V[seed, sp], blend)
             d = round1(d, query_cos(gal[gal.species == sp], qry[qry.species == sp].reset_index(drop=True)),
                        *fusion.crossfit(d, "lr", True))
-            fits = [fusion.crossfit(d, k, True) for k in ("lr", "hgb")]
+            fits = [fusion.crossfit(d, k, True) for k in kinds(blend)]
             p, pn = np.mean([f[0] for f in fits], 0), np.mean([f[1] for f in fits], 0)
             s.append(map5(fusion.rank(d, p, pn, "raw", fusion.share0(d), NEW_SHARE_V3[sp]), d["label"], NEW_SHARE_V3[sp]))
-        out[sp] = np.array(s) - SUB07[sp]
-        print(f"{sp}: {np.mean(s):.4f}, vs sub07 {out[sp].mean():+.4f}, better on {(out[sp] > 0).sum()}/5 "
-              f"{np.round(out[sp], 4).tolist()}", flush=True)
-    w = sum(COUNT[sp] * out[sp] for sp in COUNT) / sum(COUNT.values())
-    print(f"weighted vs sub07 {w.mean():+.4f}, better on {(w > 0).sum()}/5")
+        raw[sp] = np.array(s)
+    for r, n in [(ref, name)] + ([also] if also else []):
+        out = {sp: raw[sp] - np.array(r[sp]) for sp in raw}
+        for sp in out:
+            print(f"{sp}: {raw[sp].mean():.4f}, vs {n} {out[sp].mean():+.4f}, better on {(out[sp] > 0).sum()}/5 "
+                  f"{np.round(out[sp], 4).tolist()}", flush=True)
+        if len(out) == len(COUNT):
+            w = sum(COUNT[sp] * out[sp] for sp in COUNT) / sum(COUNT.values())
+            print(f"weighted vs {n} {w.mean():+.4f}, better on {(w > 0).sum()}/5", flush=True)
     return out
 
 
-def main(out, V):
+def main(out, V, prefix="B_lnbnn", how="sum", blend=False):
     tr, te = load()[:2]
     fits = {}
     for sp in COUNT:
         ds1, ds2 = [], []
         for seed in SEEDS:
             gal, qry = make_split(seed, **V3)
-            d = V[seed, sp]
+            d = prep(V[seed, sp], blend)
             ds1.append(d)
             Cw = query_cos(gal[gal.species == sp], qry[qry.species == sp].reset_index(drop=True))
             ds2.append(round1(d, Cw, *fusion.crossfit(d, "lr", True)))
         g, q = tr[tr.species == sp], te[te.species == sp].reset_index(drop=True)
-        dt = build("test", g, q, sp)
+        dt = prep(build("test", g, q, sp, prefix, how), blend)
         (p1, pn1), = fusion.fit_predict(ds1, [dt], "lr", True)
         dt2 = round1(dt, query_cos(g, q), p1, pn1)
-        outs = [fusion.fit_predict(ds2, [dt2], k, True)[0] for k in ("lr", "hgb")]
+        outs = [fusion.fit_predict(ds2, [dt2], k, True)[0] for k in kinds(blend)]
         p, pn = np.mean([o[0] for o in outs], 0), np.mean([o[1] for o in outs], 0)
         pi0 = np.mean([fusion.share0(x) for x in ds1])
         fits[sp] = dt2, p, pn, pi0, fusion.em_prior(pn, pi0)
@@ -107,25 +136,37 @@ def main(out, V):
 
 
 def compare(path, ref="submissions/sub07_stack.csv"):
-    """Share of rows (and first guesses) that differ from sub07, per species."""
+    """Share of rows (and first guesses) that differ from a reference submission, per species."""
     te = load()[1]
     a, b = pd.read_csv(ref).set_index("id").predictions, pd.read_csv(path).set_index("id").predictions
+    name = Path(ref).stem.split("_")[0]
     for sp, ids in te.groupby("species").id:
         same = (a[ids] == b[ids]).mean()
         first = (a[ids].str.split().str[0] == b[ids].str.split().str[0]).mean()
-        print(f"{sp}: rows identical to sub07 {same:.2%}, first guess identical {first:.2%}")
+        print(f"{sp}: rows identical to {name} {same:.2%}, first guess identical {first:.2%}")
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="submissions/sub08_lnbnn.csv")
     ap.add_argument("--cached", action="store_true")
+    ap.add_argument("--lnbnn", default="B_lnbnn", help="B_lnbnn (sub08) or B_lnbnn2 (gallery-only search)")
+    ap.add_argument("--how", default="sum", help="extra candidates by summed votes (sub08) or best photo (max)")
+    ap.add_argument("--workers", type=int, default=4)
+    ap.add_argument("--blend", action="store_true", help="sub09: relative features, LR + GBM + LightGBM average")
     a = ap.parse_args()
     if not (fusion.R / "B_lnbnn_leopard_test.npz").exists():
-        from gemini6 import lnbnn_job
+        from lnbnn import lnbnn_job
         lnbnn_job("leopard")  # about 15 minutes, needs faiss-cpu
+    if a.lnbnn == "B_lnbnn2":
+        from lnbnn import SPLITS, gallery_job
+        for s in SPLITS:
+            if not (fusion.R / f"B_lnbnn2_leopard_{s}.npz").exists():
+                gallery_job("leopard", s)  # about 5 minutes each
     fusion.setup(["K=30"])
-    V = val_features(cached=a.cached)
-    validate(V)
-    main(a.out, V)
+    V = val_features(a.workers, a.cached, a.lnbnn, how=a.how)
+    validate(V, blend=a.blend, also=(SUB08, "sub08") if (a.lnbnn, a.how) != ("B_lnbnn", "sum") else None)
+    main(a.out, V, a.lnbnn, a.how, a.blend)
     compare(a.out)
+    if (a.lnbnn, a.how) != ("B_lnbnn", "sum"):
+        compare(a.out, "submissions/sub08_lnbnn.csv")

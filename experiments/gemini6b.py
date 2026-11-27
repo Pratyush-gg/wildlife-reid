@@ -23,29 +23,11 @@ import fusion_tune as ft
 import gemini6 as g6
 from common import NEW, NEW_SHARE_V3, SEEDS, V3, make_split, map5
 from encounter_sources import drop
+from lnbnn import make_cand
 
 G = fusion.R / "D_g6b"
 SCORES = fusion.R / "gemini6b_scores.pkl"
 MODES = {"WCCN top 40": None, "WCCN 30 + LNBNN animal sum": "sum", "WCCN 30 + LNBNN best photo": "max"}
-
-
-def make_cand(how, base=30, extra=10):
-    def cand(prim, split, g, q, names):
-        order = np.argsort(-prim, 1, kind="stable")
-        if how is None:
-            return order[:, :base + extra]
-        S = g6.src_lnbnn(split, g, q)
-        codes = pd.Index(names).get_indexer(g.identity)
-        A = np.zeros((len(q), len(names)), np.float32)
-        (np.add if how == "sum" else np.maximum).at(A, (np.arange(len(q))[:, None], codes[None]), S)
-        out = np.empty((len(q), base + extra), int)
-        for r in range(len(q)):
-            top = set(order[r, :base])
-            ex = [c for c in np.argsort(-A[r])[:base + extra] if A[r, c] > 0 and c not in top][:extra]
-            fill = [c for c in order[r, base:] if c not in set(ex)][:extra - len(ex)]
-            out[r] = np.r_[order[r, :base], ex, fill]
-        return out
-    return cand
 
 
 def build_job(mode, seed, sp):

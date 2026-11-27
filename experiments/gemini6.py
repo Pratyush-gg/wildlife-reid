@@ -28,6 +28,7 @@ import gemini4 as g4
 from common import SEEDS, V3, _encounters, feats, load, make_split, map5, NEW_SHARE_V3
 from encounter_sources import drop
 from global_lib import _class_means, l2, pca_basis, t_sqrt
+from lnbnn import lnbnn_job
 
 R = fusion.R
 G6 = R / "D_g6"
@@ -36,58 +37,7 @@ SPLITS = [f"seed{s}" for s in SEEDS] + ["test"]
 _LAST = {}
 
 
-# ---------- 1a. whole-gallery LNBNN
-
-def lnbnn_job(sp, k_search=64, kv=20, nlist=8192, nprobe=8, keep=300, chunk=40):
-    import faiss
-    from sift_match import PK, prep
-    faiss.omp_set_num_threads(8)
-    tr, te = load()[:2]
-    desc, off = np.load(PK / "desc.npy", mmap_mode="r"), np.load(PK / "off.npy")
-    pos = pd.Index(np.load(PK / "ids.npy"))
-    img = pd.concat([tr[tr.species == sp].id, te[te.species == sp].id]).to_numpy()
-    ii = pos.get_indexer(img)
-    cnt = off[ii + 1] - off[ii]
-    owner = np.repeat(np.arange(len(img)), cnt).astype(np.int32)
-    rows = lambda sel: np.concatenate([np.arange(off[k], off[k + 1]) for k in ii[sel]])
-    gmask, qmask = {}, {}
-    for s in SPLITS:
-        gal, qry = (tr, te) if s == "test" else make_split(int(s[4:]), **V3)
-        gmask[s] = np.isin(img, gal[gal.species == sp].id)
-        qmask[s] = np.isin(img, qry[qry.species == sp].id)
-    rng = np.random.default_rng(0)
-    all_rows = rows(np.arange(len(img)))
-    sample = np.sort(rng.choice(all_rows, min(320_000, len(all_rows)), replace=False))
-    index = faiss.IndexIVFScalarQuantizer(faiss.IndexFlatL2(128), 128, nlist, faiss.ScalarQuantizer.QT_8bit)
-    index.train(prep(desc[sample]))
-    for a in range(0, len(all_rows), 200_000):
-        index.add(prep(desc[all_rows[a:a + 200_000]]))
-    index.nprobe = nprobe
-    out = {s: [] for s in SPLITS}
-    for c in range(0, len(img), chunk):
-        sel = np.arange(c, min(c + chunk, len(img)))
-        D, I = index.search(prep(desc[rows(sel)]), k_search)
-        D, nb = np.sqrt(np.maximum(D, 0)), owner[np.maximum(I, 0)]
-        qo = np.repeat(sel, cnt[sel])
-        for s in SPLITS:
-            m = qmask[s][qo]
-            if not m.any():
-                continue
-            valid = gmask[s][nb[m]] & (I[m] >= 0)
-            cum = np.cumsum(valid, 1)
-            take = valid & (cum <= kv)
-            nxt = valid & (cum == kv + 1)
-            dn = np.where(nxt.any(1), D[m][np.arange(m.sum()), nxt.argmax(1)], D[m][:, -1])
-            vote = np.maximum(dn[:, None] - D[m], 0) * take
-            f = pd.DataFrame({"q": np.repeat(qo[m], k_search), "g": nb[m].ravel(), "v": vote.ravel()})
-            f = f[f.v > 0].groupby(["q", "g"], as_index=False).v.sum()
-            out[s].append(f.sort_values("v", ascending=False).groupby("q").head(keep))
-    for s in SPLITS:
-        f = pd.concat(out[s]) if out[s] else pd.DataFrame({"q": [], "g": [], "v": []})
-        np.savez(R / f"B_lnbnn_{sp}_{s}.npz", qid=img[f.q.to_numpy(int)], gid=img[f.g.to_numpy(int)],
-                 score=f.v.to_numpy(np.float32))
-    return ("lnbnn", None, sp, len(img))
-
+# ---------- 1a. whole-gallery LNBNN: the code is in lnbnn.py (imported above)
 
 def pair_source(name, field):
     def src(split, g, q):
