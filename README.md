@@ -43,12 +43,11 @@ We split the training set by species, with 5 random seeds. 20% of the animals ar
 ## Folders
 
 ```
-src/            the pipeline
-experiments/    experiment scripts and the round-two submission stage
+final_report.ipynb  the final report: rebuilds the three selected models (v1, v3, v9) and analyses them
+src/            the pipeline, including everything the final submission (sub09) runs
+experiments/    experiment scripts (what we tried, kept as a record)
 notebooks/      one notebook per Kaggle submission
 submissions/    the submitted CSV files
-notes/          method notes for each part
-report/         report draft, viva notes, figures
 run_all.py      runs the whole pipeline
 prepare_data.py repacks the SIFT files after download
 ```
@@ -65,6 +64,13 @@ Run every script from the repository root, for example `python src/fusion.py`.
 | `fusion.py`, `fusion_prior.py` | logistic regression fusion and the `new_individual` share |
 | `fusion_repro_sub02.py` | rebuilds submission 2 |
 | `error_analysis.py` | where the model loses points |
+| `sift_wide.py` | SIFT on the 20 best photos of each of the top 30 leopard candidates (from sub06) |
+| `sift_spread.py` | spread of SIFT inliers for borderline pairs (from sub07) |
+| `encounter_sources.py` | k-reciprocal re-ranking against gallery encounters (from sub07) |
+| `final_stack.py`, `final_stack_submission.py` | round 2 and the LR + gradient boosting stack (sub07) |
+| `lnbnn.py` | whole-gallery LNBNN votes and the leopard candidate rescue (sub08, sub09) |
+| `blend.py` | within-query relative features and LightGBM in the model average (sub09) |
+| `submission.py` | validation and test predictions of sub08 and sub09, the final submission |
 
 | `experiments/` file | What we tested |
 |---|---|
@@ -73,5 +79,8 @@ Run every script from the repository root, for example `python src/fusion.py`.
 | `sift_tune.py`, `sift_tune_eval.py` | ratio test and RANSAC settings |
 | `sift_eval.py` | SIFT alone and in a simple blend |
 | `sift_lnbnn.py` | one-vs-many SIFT scoring for hyenas (not used) |
-| `sift_wide.py` | SIFT on the 20 best photos of each of the top 30 leopard candidates (used in sub06) |
 | `self_train.py`, `self_train_submission.py` | cross-fitted round-two query features and submission |
+| `stack_revive.py`, `fusion_tune.py`, `xgb_check.py` | rejected features inside the stack; LightGBM, CatBoost, XGBoost and blends |
+| `gemini4.py`, `gemini6.py`, `gemini6b.py` | XQDA, VLAD, spatial SIFT, metric learning, label propagation, LNBNN candidates |
+| `new_decision.py`, `tail_check.py` | the known-vs-new decision and its confident errors |
+| `lnbnn_check.py`, `lnbnn2_check.py`, `lnbnn2_variants.py`, `lnbnn2_variants2.py`, `sub09_blend_check.py` | the LNBNN search review, rescue variants and the blend behind sub09 |

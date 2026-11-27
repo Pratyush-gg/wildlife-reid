@@ -7,7 +7,7 @@ taulr:  the per-animal classifier with tau-normalised weights (w / |w|^0.5, no i
         photos don't get larger scores just from larger weight vectors.
 quality: log of the raw MiewID vector length (a quality signal) and its product with the top WCCN score.
 
-python experiments/encounter_sources.py
+python src/encounter_sources.py
 """
 import sys
 import time

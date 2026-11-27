@@ -21,11 +21,11 @@ STEPS = {
     "sift_pack": ([[PY, "src/sift_match.py"]], [f"results/B_packed/{f}.npy" for f in ("desc", "xy", "off", "ids")]),
     # reuses results/B_rsift_paircache.npz if present
     "sift": ([[PY, "src/sift_run.py"]], [f"results/B_rsift_{s}.npz" for s in SPLITS]),
-    "sift_wide": ([[PY, "experiments/sift_wide.py", "--workers", "4"]],
+    "sift_wide": ([[PY, "src/sift_wide.py", "--workers", "4"]],
                   [f"results/B_rsift_wide_{s}.npz" for s in SPLITS]),
-    "spread": ([[PY, "experiments/sift_spread.py", "--workers", "3"]], [f"results/B_rsift_spread_{s}.npz" for s in SPLITS]),
+    "spread": ([[PY, "src/sift_spread.py", "--workers", "3"]], [f"results/B_rsift_spread_{s}.npz" for s in SPLITS]),
     # also computes the leopard LNBNN votes (faiss) if results/B_lnbnn*_leopard_*.npz are missing
-    "stack": ([[PY, "experiments/sub08_submission.py", "--lnbnn", "B_lnbnn2", "--how", "max", "--blend",
+    "stack": ([[PY, "src/submission.py", "--lnbnn", "B_lnbnn2", "--how", "max", "--blend",
                 f"--out={SUBMISSION}"]], [SUBMISSION]),
     "final": ([], []),  # always runs (seconds)
 }

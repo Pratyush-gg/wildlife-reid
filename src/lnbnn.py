@@ -5,7 +5,7 @@ Each RootSIFT keypoint of a query image finds its 20 nearest keypoints among all
 share gives small votes; a coat spot only one animal has gives a big one. make_cand then adds up to 10 animals
 with the most votes (summed over each animal's photos) that the WCCN top 30 left out.
 
-python experiments/lnbnn.py leopard    writes results/B_lnbnn_leopard_<split>.npz for the 5 seeds and test (~15 min)
+python src/lnbnn.py leopard    writes results/B_lnbnn_leopard_<split>.npz for the 5 seeds and test (~15 min)
 """
 import sys
 from pathlib import Path

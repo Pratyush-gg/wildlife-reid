@@ -1,7 +1,7 @@
 """Test predictions for the full stack (sub07): sub06 sources + encounter k-reciprocal + SIFT spread, round 2,
 and the average of logistic regression and gradient boosting. Trained on the 5 validation splits pooled.
 
-python experiments/final_stack_submission.py [--out submissions/sub07_stack.csv]
+python src/final_stack_submission.py [--out submissions/sub07_stack.csv]
 """
 import argparse
 import sys

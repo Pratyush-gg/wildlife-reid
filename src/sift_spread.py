@@ -4,7 +4,7 @@ Spread = area of the convex hull of the similarity-RANSAC inliers, divided by th
 smaller of the two images. Real coat matches spread over the body; chance matches bunch up.
 Writes results/B_rsift_spread_<split>.npz (qid, gid, spread).
 
-python experiments/sift_spread.py [--workers 4]
+python src/sift_spread.py [--workers 4]
 """
 import argparse
 import os

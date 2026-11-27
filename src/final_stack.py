@@ -4,7 +4,7 @@ Extra sources: kenc (k-reciprocal against encounter means, from encounter_source
 of borderline pairs, from sift_spread.py). Extra steps: averaging logistic regression with gradient boosting, and
 round 2 (features from what an out-of-fold round 1 believes about the other queries).
 
-python experiments/final_stack.py
+python src/final_stack.py
 """
 import sys
 import time

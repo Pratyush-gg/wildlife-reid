@@ -18,5 +18,3 @@ We made submissions 1 to 3 on 2026-11-19, before this repository existed. We add
 | `sub09` | 58996175 | 2026-11-27 10:28 | `notebooks/sub09_lnbnn2_blend.ipynb` | `submissions/sub09_lnbnn2_blend.csv` | 0.899 / 0.882 | 0.87485 |
 
 `sub04` gives every image the single guess `new_individual`, so its score is the share of new animals in the public test images.
-
-`sub09` is our last submission before the deadline, so it is the one the course grades.

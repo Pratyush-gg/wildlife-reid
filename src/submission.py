@@ -1,9 +1,13 @@
-"""Test predictions for sub08: sub07, plus for leopards the whole-gallery LNBNN rescue (WCCN top 30 + up to 10
-LNBNN animals outside it as candidates, and the LNBNN score as a feature). Hyenas are built exactly as in sub07.
+"""Validation and test predictions for the final model (sub09) and for sub08.
 
-python experiments/sub08_submission.py [--out submissions/sub08_lnbnn.csv] [--cached]
---cached reuses the validation features saved by experiments/fusion_tune.py and gemini6b.py
-The LNBNN code is in experiments/lnbnn.py.
+sub08: sub07, plus for leopards the whole-gallery LNBNN rescue (WCCN top 30 + up to 10 LNBNN animals outside it as
+candidates, and the LNBNN score as a feature). Hyenas are built exactly as in sub07.
+sub09: LNBNN searching only the gallery, extra candidates by their best photo, within-query relative features and
+LightGBM in the model average (src/lnbnn.py, src/blend.py).
+
+python src/submission.py --lnbnn B_lnbnn2 --how max --blend --out submissions/sub09_lnbnn2_blend.csv   sub09
+python src/submission.py --out submissions/sub08_lnbnn.csv                                           sub08
+--cached reuses validation features saved by earlier runs (results/D_stack, D_g6b, D_sub09)
 """
 import argparse
 import sys
@@ -14,7 +18,6 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 warnings.filterwarnings("ignore")
 
@@ -68,33 +71,39 @@ def prep(d, blend):
     """sub09 blend: add within-query relative features (z-score and leave-one-out margin of each source's score)."""
     if not blend:
         return d
-    from fusion_tune import relative
+    from blend import relative
     return relative(d)
 
 
 def kinds(blend):
     """Models averaged: LR + gradient boosting (sub07, sub08), plus LightGBM for the sub09 blend."""
     if blend:
-        import fusion_tune  # noqa: F401  registers the "lgbm" model kind in fusion.model
+        import blend  # noqa: F401  registers the "lgbm" model kind in fusion.model
         return ("lr", "hgb", "lgbm")
     return ("lr", "hgb")
 
 
-def validate(V, ref=SUB07, name="sub07", blend=False, also=None):
-    """Per seed with sub07's fitting (round 2, model average), against a reference (sub07 or sub08);
-    also=(ref, name) prints a second comparison from the same scores."""
+def val_predictions(V, blend=False):
+    """Out-of-fold ranked guesses for every validation (seed, species), with sub07's fitting (round 2, model average)."""
+    out = {}
+    for seed, sp in V:
+        gal, qry = make_split(seed, **V3)
+        d = prep(V[seed, sp], blend)
+        d = round1(d, query_cos(gal[gal.species == sp], qry[qry.species == sp].reset_index(drop=True)),
+                   *fusion.crossfit(d, "lr", True))
+        fits = [fusion.crossfit(d, k, True) for k in kinds(blend)]
+        p, pn = np.mean([f[0] for f in fits], 0), np.mean([f[1] for f in fits], 0)
+        out[seed, sp] = fusion.rank(d, p, pn, "raw", fusion.share0(d), NEW_SHARE_V3[sp])
+    return out
+
+
+def validate(V, ref=SUB07, name="sub07", blend=False, also=None, preds=None):
+    """Per seed against a reference (sub07 or sub08); also=(ref, name) prints a second comparison from the same scores.
+    preds: the output of val_predictions, if already computed."""
+    preds = preds or val_predictions(V, blend)
     out, raw = {}, {}
     for sp in sorted({k[1] for k in V}, key=list(COUNT).index):
-        s = []
-        for seed in SEEDS:
-            gal, qry = make_split(seed, **V3)
-            d = prep(V[seed, sp], blend)
-            d = round1(d, query_cos(gal[gal.species == sp], qry[qry.species == sp].reset_index(drop=True)),
-                       *fusion.crossfit(d, "lr", True))
-            fits = [fusion.crossfit(d, k, True) for k in kinds(blend)]
-            p, pn = np.mean([f[0] for f in fits], 0), np.mean([f[1] for f in fits], 0)
-            s.append(map5(fusion.rank(d, p, pn, "raw", fusion.share0(d), NEW_SHARE_V3[sp]), d["label"], NEW_SHARE_V3[sp]))
-        raw[sp] = np.array(s)
+        raw[sp] = np.array([map5(preds[seed, sp], V[seed, sp]["label"], NEW_SHARE_V3[sp]) for seed in SEEDS])
     for r, n in [(ref, name)] + ([also] if also else []):
         out = {sp: raw[sp] - np.array(r[sp]) for sp in raw}
         for sp in out:
@@ -155,7 +164,7 @@ if __name__ == "__main__":
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--blend", action="store_true", help="sub09: relative features, LR + GBM + LightGBM average")
     a = ap.parse_args()
-    if not (fusion.R / "B_lnbnn_leopard_test.npz").exists():
+    if a.lnbnn == "B_lnbnn" and not (fusion.R / "B_lnbnn_leopard_test.npz").exists():
         from lnbnn import lnbnn_job
         lnbnn_job("leopard")  # about 15 minutes, needs faiss-cpu
     if a.lnbnn == "B_lnbnn2":

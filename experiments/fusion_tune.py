@@ -127,16 +127,7 @@ def neighbours(d, Cw, p, pn, k=5):
     return dict(d, P=P.merge(Q[add], left_on="qi", right_index=True, how="left"), Q=Q)
 
 
-def relative(d):
-    """Within-query z-score and leave-one-out margin of every source's best score."""
-    P = d["P"].copy()
-    g = P.groupby("qi")
-    for c in [c for c in P.columns if c.startswith("mx")]:
-        mean, std, top = g[c].transform("mean"), g[c].transform("std"), g[c].transform("max")
-        second = g[c].transform(lambda s: s.nlargest(2).iloc[-1])
-        P[f"z_{c}"] = (P[c] - mean) / (std + 1e-9)
-        P[f"loo_{c}"] = P[c] - np.where(P[c] >= top, second, top)
-    return dict(d, P=P)
+from blend import relative  # noqa: E402  (moved to src/blend.py, used by sub09)
 
 
 def combos(f):
