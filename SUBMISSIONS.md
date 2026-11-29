@@ -18,3 +18,5 @@ We made submissions 1 to 3 on 2026-11-19, before this repository existed. We add
 | `sub09` | 58996175 | 2026-11-27 10:28 | `notebooks/sub09_lnbnn2_blend.ipynb` | `submissions/sub09_lnbnn2_blend.csv` | 0.899 / 0.882 | 0.87485 |
 
 `sub04` gives every image the single guess `new_individual`, so its score is the share of new animals in the public test images.
+
+Final standings: `sub09` scored **0.89656** on the private leaderboard (about 70% of the test set), rank 5. Over the whole test set that is about 0.3 x 0.87485 + 0.7 x 0.89656 = 0.890, against 0.889 on validation. On Kaggle we selected sub07, sub08 and sub09 for the final leaderboard.
